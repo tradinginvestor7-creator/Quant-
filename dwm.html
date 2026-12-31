@@ -64,6 +64,8 @@
           <option value="1h" selected>1 Hour (Last 20 Candles)</option>
           <option value="4h">4 Hour (Last 20 Candles)</option>
           <option value="1d">1 Day (Last 20 Candles)</option>
+          <option value="1w">1 Week (Last 20 Candles)</option>
+          <option value="1M">1 Month (Last 20 Candles)</option>
         </select>
       </div>
     </div>
@@ -100,7 +102,7 @@
     </div>
     <div class="status" id="status">Ready.</div>
 
-    <div class="section-header">0. Day, Week & Month Levels (Gann & SD Engine)</div>
+    <div class="section-header">0. Day, Week & Month Levels (Fixed Gann & SD Engine)</div>
     <div class="tabs">
       <button class="tab-btn active" id="tabD" onclick="switchDWM('D')">Day Level</button>
       <button class="tab-btn" id="tabW" onclick="switchDWM('W')">Week Level</button>
@@ -133,7 +135,6 @@
   </div>
   <script>
     let currentDWM = 'D';
-    let globalSD = 15.18;
     let globalDec = 2;
 
     function switchDWM(type) {
@@ -146,9 +147,9 @@
 
     function renderDWM() {
       const map = {
-        D: { label: 'Day', val: parseFloat(document.getElementById('prevDay').value), mult: 1.0, deg: 0.5 },
-        W: { label: 'Week', val: parseFloat(document.getElementById('prevWeek').value), mult: 2.2, deg: 1.0 },
-        M: { label: 'Month', val: parseFloat(document.getElementById('prevMonth').value), mult: 4.5, deg: 2.0 }
+        D: { label: 'Day', val: parseFloat(document.getElementById('prevDay').value), pct: 0.008, deg: 0.5 },
+        W: { label: 'Week', val: parseFloat(document.getElementById('prevWeek').value), pct: 0.020, deg: 1.0 },
+        M: { label: 'Month', val: parseFloat(document.getElementById('prevMonth').value), pct: 0.045, deg: 2.0 }
       };
       const item = map[currentDWM];
       const box = document.getElementById('dwmOutput');
@@ -160,7 +161,7 @@
 
       const c = item.val;
       const root = Math.sqrt(c);
-      const sdStep = Math.max(globalSD * item.mult, c * 0.004 * item.mult);
+      const sdStep = c * item.pct;
       const dec = c < 10 ? 4 : globalDec;
 
       const rows = [
@@ -271,7 +272,6 @@
       const sd = Math.sqrt(sqErr / (n - 1));
       const zScore = sd > 0 ? (latest - fairValue) / sd : 0;
 
-      globalSD = sd;
       globalDec = dec;
       renderDWM();
 
@@ -341,49 +341,48 @@
         return '<div class="sd-row"><span>Candle +' + f.step + ' <span class="ml-tag">[' + f.tag + ']</span></span><span class="' + cls + '">' + f.price.toFixed(dec) + ' <span class="ml-tag">(' + f.low.toFixed(dec) + '–' + f.high.toFixed(dec) + ')</span></span></div>';
       }).join('');
 
+      function makeRow(label, val, cls) {
+        return '<div class="sd-row"><span>' + label + '</span><span class="' + cls + '">' + val + '</span></div>';
+      }
+
+      function makeBox(title, val, sub, valCls, isFull) {
+        return '<div class="metric-box' + (isFull ? ' full' : '') + '"><div class="metric-title">' + title + '</div><div class="metric-val ' + (valCls || '') + '">' + val + '</div><div class="metric-sub">' + sub + '</div></div>';
+      }
+
       // 2. Actionable Zones
-      const zoneRows = [
-        { label: 'Top Reversal Zone (Sell Rejection)', val: fairValue + 2.25 * sd, cls: 'res' },
-        { label: 'Overbought Price Level (+1.5 SD)', val: fairValue + 1.5 * sd, cls: 'res' },
-        { label: 'Mean Reversion Target Price (Fair Value)', val: fairValue, cls: 'mid' },
-        { label: 'Oversold Price Level (-1.5 SD)', val: fairValue - 1.5 * sd, cls: 'sup' },
-        { label: 'Bounce / Bottom Reversal Price (-2.25 SD)', val: fairValue - 2.25 * sd, cls: 'sup' }
-      ];
-      document.getElementById('zoneOutput').innerHTML = zoneRows.map(function(r) {
-        return '<div class="sd-row"><span>' + r.label + '</span><span class="' + r.cls + '">' + r.val.toFixed(dec) + '</span></div>';
-      }).join('');
+      document.getElementById('zoneOutput').innerHTML = [
+        makeRow('Top Reversal Zone (Sell Rejection)', (fairValue + 2.25 * sd).toFixed(dec), 'res'),
+        makeRow('Overbought Price Level (+1.5 SD)', (fairValue + 1.5 * sd).toFixed(dec), 'res'),
+        makeRow('Mean Reversion Target Price (Fair Value)', fairValue.toFixed(dec), 'mid'),
+        makeRow('Oversold Price Level (-1.5 SD)', (fairValue - 1.5 * sd).toFixed(dec), 'sup'),
+        makeRow('Bounce / Bottom Reversal Price (-2.25 SD)', (fairValue - 2.25 * sd).toFixed(dec), 'sup')
+      ].join('');
 
       // 3. Gann
       document.getElementById('gannGrid').innerHTML =
-        '<div class="metric-box"><div class="metric-title">Gann Swing High (Root → Target)</div><div class="metric-val bull">' + gannHighRoot.toFixed(1) + ' → ' + Math.pow(gannHighRoot, 2).toFixed(dec) + '</div><div class="metric-sub">√Price (' + root.toFixed(2) + ') + 0.80</div></div>' +
-        '<div class="metric-box"><div class="metric-title">Gann Swing Low (Root → Target)</div><div class="metric-val bear">' + gannLowRoot + ' → ' + Math.pow(gannLowRoot, 2).toFixed(dec) + '</div><div class="metric-sub">Base Floor Square (' + gannLowRoot + '²)</div></div>';
+        makeBox('Gann Swing High (Root → Target)', gannHighRoot.toFixed(1) + ' → ' + Math.pow(gannHighRoot, 2).toFixed(dec), '√Price (' + root.toFixed(2) + ') + 0.80', 'bull', false) +
+        makeBox('Gann Swing Low (Root → Target)', gannLowRoot + ' → ' + Math.pow(gannLowRoot, 2).toFixed(dec), 'Base Floor Square (' + gannLowRoot + '²)', 'bear', false);
 
-      const gannRows = [
-        { label: 'Gann 360° Cycle Resistance (+2.00)', val: Math.pow(root + 2.0, 2), cls: 'res' },
-        { label: 'Gann 180° Major Resistance (+1.00)', val: gannRes180, cls: 'res' },
-        { label: 'Gann 90° Intraday Resistance (+0.50)', val: gannRes90, cls: 'res' },
-        { label: 'Current Price Square Root (√P)', val: root, cls: 'mid' },
-        { label: 'Gann 90° Intraday Support (-0.50)', val: gannSup90, cls: 'sup' },
-        { label: 'Gann 180° Major Support (-1.00)', val: gannSup180, cls: 'sup' },
-        { label: 'Gann 360° Cycle Support (-2.00)', val: Math.pow(Math.max(0, root - 2.0), 2), cls: 'sup' }
-      ];
-      document.getElementById('gannOutput').innerHTML = gannRows.map(function(r) {
-        return '<div class="sd-row"><span>' + r.label + '</span><span class="' + r.cls + '">' + r.val.toFixed(dec) + '</span></div>';
-      }).join('');
+      document.getElementById('gannOutput').innerHTML = [
+        makeRow('Gann 360° Cycle Resistance (+2.00)', Math.pow(root + 2.0, 2).toFixed(dec), 'res'),
+        makeRow('Gann 180° Major Resistance (+1.00)', gannRes180.toFixed(dec), 'res'),
+        makeRow('Gann 90° Intraday Resistance (+0.50)', gannRes90.toFixed(dec), 'res'),
+        makeRow('Current Price Square Root (√P)', root.toFixed(dec), 'mid'),
+        makeRow('Gann 90° Intraday Support (-0.50)', gannSup90.toFixed(dec), 'sup'),
+        makeRow('Gann 180° Major Support (-1.00)', gannSup180.toFixed(dec), 'sup'),
+        makeRow('Gann 360° Cycle Support (-2.00)', Math.pow(Math.max(0, root - 2.0), 2).toFixed(dec), 'sup')
+      ].join('');
 
       // 4. ±3 SD
-      const sdRows = [
-        { label: '+3.0 SD — Extreme Upper Band', val: fairValue + 3 * sd, cls: 'res' },
-        { label: '+2.0 SD — Upper Resistance Band', val: fairValue + 2 * sd, cls: 'res' },
-        { label: '+1.0 SD — Mild Upper Band', val: fairValue + sd, cls: 'res' },
-        { label: 'Linear Regression Fair Value (0 SD)', val: fairValue, cls: 'mid' },
-        { label: '-1.0 SD — Mild Lower Band', val: fairValue - sd, cls: 'sup' },
-        { label: '-2.0 SD — Lower Support Band', val: fairValue - 2 * sd, cls: 'sup' },
-        { label: '-3.0 SD — Extreme Lower Band', val: fairValue - 3 * sd, cls: 'sup' }
-      ];
-      document.getElementById('sdOutput').innerHTML = sdRows.map(function(r) {
-        return '<div class="sd-row"><span>' + r.label + '</span><span class="' + r.cls + '">' + r.val.toFixed(dec) + '</span></div>';
-      }).join('');
+      document.getElementById('sdOutput').innerHTML = [
+        makeRow('+3.0 SD — Extreme Upper Band', (fairValue + 3 * sd).toFixed(dec), 'res'),
+        makeRow('+2.0 SD — Upper Resistance Band', (fairValue + 2 * sd).toFixed(dec), 'res'),
+        makeRow('+1.0 SD — Mild Upper Band', (fairValue + sd).toFixed(dec), 'res'),
+        makeRow('Linear Regression Fair Value (0 SD)', fairValue.toFixed(dec), 'mid'),
+        makeRow('-1.0 SD — Mild Lower Band', (fairValue - sd).toFixed(dec), 'sup'),
+        makeRow('-2.0 SD — Lower Support Band', (fairValue - 2 * sd).toFixed(dec), 'sup'),
+        makeRow('-3.0 SD — Extreme Lower Band', (fairValue - 3 * sd).toFixed(dec), 'sup')
+      ].join('');
 
       // 5. Metrics
       const pctSlope = (slope / fairValue) * 100;
@@ -396,11 +395,11 @@
       else if (zScore <= -1.5) { mrState = 'Oversold Zone (Watch Bounce Up)'; mrClass = 'bull'; }
 
       document.getElementById('metricsOutput').innerHTML =
-        '<div class="metric-box"><div class="metric-title">Speed (Velocity / Candle)</div><div class="metric-val ' + (slope >= 0 ? 'bull' : 'bear') + '">' + (slope >= 0 ? '+' : '') + slope.toFixed(dec) + '</div><div class="metric-sub">' + (pctSlope >= 0 ? '+' : '') + pctSlope.toFixed(3) + '% per bar</div></div>' +
-        '<div class="metric-box"><div class="metric-title">Trend Angle (Degree)</div><div class="metric-val">' + degree.toFixed(1) + '°</div><div class="metric-sub">' + (Math.abs(degree) > 35 ? 'Steep Momentum' : 'Steady / Flat Angle') + '</div></div>' +
-        '<div class="metric-box"><div class="metric-title">Z-Score (Deviation)</div><div class="metric-val">' + (zScore >= 0 ? '+' : '') + zScore.toFixed(2) + ' σ</div><div class="metric-sub">Current: ' + latest.toFixed(dec) + '</div></div>' +
-        '<div class="metric-box"><div class="metric-title">Logistic Reversal Prob</div><div class="metric-val">' + logisticProb.toFixed(1) + '%</div><div class="metric-sub">' + revDir + '</div></div>' +
-        '<div class="metric-box full"><div class="metric-title">Mean Reversion Status & Target Gap</div><div class="metric-val ' + mrClass + '">' + mrState + '</div><div class="metric-sub">Target Price: ' + fairValue.toFixed(dec) + ' (' + (gap >= 0 ? '+' : '') + gap.toFixed(dec) + ' pts)</div></div>';
+        makeBox('Speed (Velocity / Candle)', (slope >= 0 ? '+' : '') + slope.toFixed(dec), (pctSlope >= 0 ? '+' : '') + pctSlope.toFixed(3) + '% per bar', slope >= 0 ? 'bull' : 'bear', false) +
+        makeBox('Trend Angle (Degree)', degree.toFixed(1) + '°', Math.abs(degree) > 35 ? 'Steep Momentum' : 'Steady / Flat Angle', '', false) +
+        makeBox('Z-Score (Deviation)', (zScore >= 0 ? '+' : '') + zScore.toFixed(2) + ' σ', 'Current: ' + latest.toFixed(dec), '', false) +
+        makeBox('Logistic Reversal Prob', logisticProb.toFixed(1) + '%', revDir, '', false) +
+        makeBox('Mean Reversion Status & Target Gap', mrState, 'Target Price: ' + fairValue.toFixed(dec) + ' (' + (gap >= 0 ? '+' : '') + gap.toFixed(dec) + ' pts)', mrClass, true);
 
       // 6. Distributions
       const df = Math.max(1, n - 2);
@@ -413,8 +412,8 @@
       const impulseTag = expProb < 25 ? 'High Impulse Shock' : (expProb < 40 ? 'Moderate Impulse' : 'Calm / Low Impulse');
 
       document.getElementById('distOutput').innerHTML =
-        '<div class="metric-box"><div class="metric-title">Student\'s t-Dist (df=' + df + ')</div><div class="metric-val">' + pVal.toFixed(1) + '% Tail</div><div class="metric-sub">' + tailZone + '</div></div>' +
-        '<div class="metric-box"><div class="metric-title">Exponential Shock Prob</div><div class="metric-val">' + expProb.toFixed(1) + '%</div><div class="metric-sub">λ=' + lambda.toFixed(3) + ' | ' + impulseTag + '</div></div>';
+        makeBox("Student's t-Dist (df=" + df + ")", pVal.toFixed(1) + '% Tail', tailZone, pVal < 10 ? 'bear' : 'bull', false) +
+        makeBox('Exponential Shock Prob', expProb.toFixed(1) + '%', 'λ=' + lambda.toFixed(3) + ' | ' + impulseTag, expProb < 30 ? 'warn' : 'bull', false);
 
       // 7. Swing Calculus
       const vNow = raw[n - 1] - raw[n - 2];
@@ -430,11 +429,12 @@
       else if (vNow > 0 && accel >= 0) { calcSignal = 'Bullish Acceleration (Trend Expansion)'; calcCls = 'bull'; }
       else if (vNow < 0 && accel <= 0) { calcSignal = 'Bearish Acceleration (Downside Expansion)'; calcCls = 'bear'; }
 
-      document.getElementById('calculusOutput').innerHTML =
-        '<div class="sd-row"><span>Instant Velocity (dP/dt)</span><span class="' + (vNow >= 0 ? 'sup' : 'res') + '">' + (vNow >= 0 ? '+' : '') + vNow.toFixed(dec) + '</span></div>' +
-        '<div class="sd-row"><span>Swing Acceleration (d²P/dt²)</span><span class="' + (accel >= 0 ? 'sup' : 'res') + '">' + (accel >= 0 ? '+' : '') + accel.toFixed(dec) + '</span></div>' +
-        '<div class="sd-row"><span>Jerk / Curvature (d³P/dt³)</span><span class="' + (jerk >= 0 ? 'sup' : 'res') + '">' + (jerk >= 0 ? '+' : '') + jerk.toFixed(dec) + '</span></div>' +
-        '<div class="sd-row"><span>Calculus Swing Signal</span><span class="' + calcCls + '"><strong>' + calcSignal + '</strong></span></div>';
+      document.getElementById('calculusOutput').innerHTML = [
+        makeRow('Instant Velocity (dP/dt)', (vNow >= 0 ? '+' : '') + vNow.toFixed(dec), vNow >= 0 ? 'sup' : 'res'),
+        makeRow('Swing Acceleration (d²P/dt²)', (accel >= 0 ? '+' : '') + accel.toFixed(dec), accel >= 0 ? 'sup' : 'res'),
+        makeRow('Jerk / Curvature (d³P/dt³)', (jerk >= 0 ? '+' : '') + jerk.toFixed(dec), jerk >= 0 ? 'sup' : 'res'),
+        makeRow('Calculus Swing Signal', calcSignal, calcCls)
+      ].join('');
     }
 
     analyze();
