@@ -7,7 +7,12 @@
   <style>
     * { box-sizing: border-box; font-family: 'Segoe UI', Roboto, sans-serif; }
     body { background-color: #0e1015; color: #e2e8f0; margin: 0; padding: 14px; display: flex; justify-content: center; }
-    .container { width: 100%; max-width: 560px; background-color: #161922; border: 1px solid #262b38; border-radius: 14px; padding: 18px; }
+    .container { width: 100%; max-width: 1440px; background-color: #161922; border: 1px solid #262b38; border-radius: 14px; padding: 18px; }
+    @media (min-width: 1024px) {
+      .dashboard-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; align-items: start; }
+      .col-panel { background-color: #13161f; border: 1px solid #232836; border-radius: 12px; padding: 14px; }
+      .col-panel .section-header:first-child { margin-top: 0; }
+    }
     h1 { font-size: 18px; margin: 0 0 4px; color: #ffffff; }
     .subtitle { font-size: 11px; color: #94a3b8; margin-bottom: 16px; }
     .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
@@ -47,137 +52,124 @@
   <div class="container">
     <h1>FII Institutional Quant Terminal</h1>
     <div class="subtitle">Multi-TF · Dual-Swing 50% & Fakeout · Session Move (IST) · Slope & Accel · Monte Carlo · Binomial</div>
-    <div class="controls">
-      <div>
-        <label>Asset (MT5 Gold / Crypto)</label>
-        <select id="symbol" onchange="resetCacheAndAnalyze()">
-          <option value="XAU_MT5">XAU/USD (MT5 Gold — No Vol)</option>
-          <option value="PAXGUSDT">PAXG/USDT (Crypto Gold + Vol)</option>
-          <option value="BTCUSDT">BTC/USDT (Bitcoin + Vol)</option>
-          <option value="ETHUSDT">ETH/USDT (Ethereum + Vol)</option>
-          <option value="SOLUSDT">SOL/USDT (Solana + Vol)</option>
-          <option value="ZECUSDT">ZEC/USDT (Zcash + Vol)</option>
-        </select>
+    
+    <div class="dashboard-grid">
+      <div class="col-panel">
+        <div class="controls">
+          <div>
+            <label>Asset (MT5 Gold / Crypto)</label>
+            <select id="symbol" onchange="resetCacheAndAnalyze()">
+              <option value="XAU_MT5">XAU/USD (MT5 Gold — No Vol)</option>
+              <option value="PAXGUSDT">PAXG/USDT (Crypto Gold + Vol)</option>
+              <option value="BTCUSDT">BTC/USDT (Bitcoin + Vol)</option>
+              <option value="ETHUSDT">ETH/USDT (Ethereum + Vol)</option>
+              <option value="SOLUSDT">SOL/USDT (Solana + Vol)</option>
+              <option value="ZECUSDT">ZEC/USDT (Zcash + Vol)</option>
+            </select>
+          </div>
+          <div>
+            <label>Primary Timeframe</label>
+            <select id="interval" onchange="primaryCandles=null; analyze();">
+              <option value="15m">15 Min (Last 20 Closed)</option>
+              <option value="1h" selected>1 Hour (Last 20 Closed)</option>
+              <option value="4h">4 Hour (Last 20 Closed)</option>
+              <option value="1d">1 Day (Last 20 Closed)</option>
+              <option value="1w">1 Week (Last 20 Closed)</option>
+              <option value="1M">1 Month (Last 20 Closed)</option>
+            </select>
+          </div>
+        </div>
+        <div class="sync-box">
+          <label>Gold MT5 Price Sync (Applies Only to XAU/USD MT5 Mode)</label>
+          <input type="number" id="mt5Price" step="any" placeholder="Enter MT5 Gold price to sync offset (e.g. 3557.77)" oninput="analyze()" />
+        </div>
+        <div>
+          <label>Closed Candle Series (Oldest → Latest Closed)</label>
+          <textarea id="prices" rows="2" oninput="primaryCandles=null;">3520.12, 3514.66, 3524.42, 3541.38, 3525, 3506.36, 3504.56, 3514.82, 3510.14, 3511, 3516.43, 3518.19, 3511.88, 3511, 3521.32, 3554.37, 3555.97, 3561.5, 3553.12, 3548.1</textarea>
+        </div>
+        <div class="section-header">Previous Daily / Weekly / Monthly Close</div>
+        <div class="sd-card">
+          <div class="dwm-grid">
+            <div><label>Prev Day Close</label><input type="number" id="prevDay" step="any" placeholder="Daily Close" oninput="analyze()" /></div>
+            <div><label>Prev Week Close</label><input type="number" id="prevWeek" step="any" placeholder="Weekly Close" oninput="analyze()" /></div>
+            <div><label>Prev Month Close</label><input type="number" id="prevMonth" step="any" placeholder="Monthly Close" oninput="analyze()" /></div>
+          </div>
+        </div>
+           <div class="section-header">Dual-Swing Structure (Breakout vs Fakeout & 50% Pivot)</div>
+        <div class="sd-card">
+          <div class="controls">
+            <div><label>Prev Swing High</label><input type="number" id="prevSwingHigh" step="any" placeholder="Old Swing High" oninput="analyze()" /></div>
+            <div><label>Prev Swing Low</label><input type="number" id="prevSwingLow" step="any" placeholder="Old Swing Low" oninput="analyze()" /></div>
+          </div>
+          <div class="controls" style="margin-bottom:0;">
+            <div><label>Current Swing High</label><input type="number" id="currSwingHigh" step="any" placeholder="Latest Swing High" oninput="analyze()" /></div>
+            <div><label>Current Swing Low</label><input type="number" id="currSwingLow" step="any" placeholder="Latest Swing Low" oninput="analyze()" /></div>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="btn-live" onclick="fetchLive()">⚡ Fetch FII Live + Multi-TF Scan</button>
+          <button class="btn-calc" onclick="analyze()">Calculate Only</button>
+        </div>
+        <div class="status" id="status">Ready.</div>
       </div>
-      <div>
-        <label>Primary Timeframe</label>
-        <select id="interval" onchange="primaryCandles=null; analyze();">
-          <option value="15m">15 Min (Last 20 Closed)</option>
-          <option value="1h" selected>1 Hour (Last 20 Closed)</option>
-          <option value="4h">4 Hour (Last 20 Closed)</option>
-          <option value="1d">1 Day (Last 20 Closed)</option>
-          <option value="1w">1 Week (Last 20 Closed)</option>
-          <option value="1M">1 Month (Last 20 Closed)</option>
-        </select>
+
+      <div class="col-panel">
+        <div class="section-header">★ Consensus Zone (15m + 1H + 4H + Gann + D/W/M + 50% + FII)</div>
+        <div class="sd-card" id="consensusOutput"></div>
+
+        <div class="section-header">★ Session Expected Move (IST) · Slope & Acceleration</div>
+        <div class="metric-grid" id="sessionSlopeGrid"></div>
+        <div class="sd-card" id="sessionOutput" style="margin-top: 8px;"></div>
+
+        <div class="section-header">★ Dual-Swing Structure, Fakeout Check & Next High/Low</div>
+        <div class="metric-grid" id="nextHLGrid"></div>
+        <div class="sd-card" id="nextHLOutput" style="margin-top: 8px;"></div>
+
+        <div class="section-header">★ FII Volatility Regime (ATR) & Institutional Volume</div>
+        <div class="metric-grid" id="fiiGrid"></div>
+
+        <div class="section-header">★ Smart Trade & Risk:Reward Planner (Auto SL & Target)</div>
+        <div class="sd-card" id="rrOutput"></div>
+      </div>
+
+      <div class="col-panel">
+        <div class="section-header">0. Day, Week & Month Levels (Fixed Gann & SD Engine)</div>
+        <div class="tabs">
+          <button class="tab-btn active" id="tabD" onclick="switchDWM('D')">Day Level</button>
+          <button class="tab-btn" id="tabW" onclick="switchDWM('W')">Week Level</button>
+          <button class="tab-btn" id="tabM" onclick="switchDWM('M')">Month Level</button>
+        </div>
+        <div class="sd-card" id="dwmOutput"></div>
+
+        <div class="section-header">1. Hybrid ML 5-Candle Forecast (Gann + SD Engine)</div>
+        <div class="metric-grid" id="mlGrid"></div>
+        <div class="sd-card" id="mlOutput" style="margin-top: 8px;"></div>
+
+        <div class="section-header">2. Monte Carlo (500 Paths) & Binomial Probability</div>
+        <div class="metric-grid" id="mcGrid"></div>
+
+        <div class="section-header">3. Actionable Reversal, Bounce & OB/OS Prices</div>
+        <div class="sd-card" id="zoneOutput"></div>
+
+        <div class="section-header">4. W.D. Gann Swing & Square of 9 Levels</div>
+        <div class="metric-grid" id="gannGrid"></div>
+        <div class="sd-card" id="gannOutput" style="margin-top: 8px;"></div>
+
+        <div class="section-header">5. Linear Regression & ±3 SD Levels</div>
+        <div class="sd-card" id="sdOutput"></div>
+
+        <div class="section-header">6. Speed, Degree, Z-Score & Regression Models</div>
+        <div class="metric-grid" id="metricsOutput"></div>
+
+        <div class="section-header">7. Student's t & Exponential Distributions</div>
+        <div class="metric-grid" id="distOutput"></div>
+
+        <div class="section-header">8. Swing Calculus (Velocity & Acceleration)</div>
+        <div class="sd-card" id="calculusOutput"></div>
       </div>
     </div>
-    <div class="sync-box">
-      <label>Gold MT5 Price Sync (Applies Only to XAU/USD MT5 Mode)</label>
-      <input type="number" id="mt5Price" step="any" placeholder="Enter MT5 Gold price to sync offset (e.g. 3557.77)" oninput="analyze()" />
-    </div>
-    <div>
-      <label>Closed Candle Series (Oldest → Latest Closed)</label>
-      <textarea id="prices" rows="2" oninput="primaryCandles=null;">3520.12, 3514.66, 3524.42, 3541.38, 3525, 3506.36, 3504.56, 3514.82, 3510.14, 3511, 3516.43, 3518.19, 3511.88, 3511, 3521.32, 3554.37, 3555.97, 3561.5, 3553.12, 3548.1</textarea>
-    </div>
-    <div class="section-header">Previous Daily / Weekly / Monthly Close</div>
-    <div class="sd-card">
-      <div class="dwm-grid">
-        <div>
-          <label>Prev Day Close</label>
-          <input type="number" id="prevDay" step="any" placeholder="Daily Close" oninput="analyze()" />
-        </div>
-        <div>
-          <label>Prev Week Close</label>
-          <input type="number" id="prevWeek" step="any" placeholder="Weekly Close" oninput="analyze()" />
-        </div>
-        <div>
-          <label>Prev Month Close</label>
-          <input type="number" id="prevMonth" step="any" placeholder="Monthly Close" oninput="analyze()" />
-        </div>
-      </div>
-    </div>
-
-    <div class="section-header">Dual-Swing Structure (Breakout vs Fakeout & 50% Pivot)</div>
-    <div class="sd-card">
-      <div class="controls">
-        <div>
-          <label>Prev Swing High</label>
-          <input type="number" id="prevSwingHigh" step="any" placeholder="Old Swing High" oninput="analyze()" />
-        </div>
-        <div>
-          <label>Prev Swing Low</label>
-          <input type="number" id="prevSwingLow" step="any" placeholder="Old Swing Low" oninput="analyze()" />
-        </div>
-      </div>
-      <div class="controls" style="margin-bottom:0;">
-        <div>
-          <label>Current Swing High</label>
-          <input type="number" id="currSwingHigh" step="any" placeholder="Latest Swing High" oninput="analyze()" />
-        </div>
-        <div>
-          <label>Current Swing Low</label>
-          <input type="number" id="currSwingLow" step="any" placeholder="Latest Swing Low" oninput="analyze()" />
-        </div>
-      </div>
-    </div>
-
-    <div class="btn-row">
-      <button class="btn-live" onclick="fetchLive()">⚡ Fetch FII Live + Multi-TF Scan</button>
-      <button class="btn-calc" onclick="analyze()">Calculate Only</button>
-    </div>
-    <div class="status" id="status">Ready.</div>
-
-    <div class="section-header">★ Consensus Zone (15m + 1H + 4H + Gann + D/W/M + 50% + FII)</div>
-    <div class="sd-card" id="consensusOutput"></div>
-
-    <div class="section-header">★ Session Expected Move (IST) · Slope & Acceleration</div>
-    <div class="metric-grid" id="sessionSlopeGrid"></div>
-    <div class="sd-card" id="sessionOutput" style="margin-top: 8px;"></div>
-
-    <div class="section-header">★ Dual-Swing Structure, Fakeout Check & Next High/Low</div>
-    <div class="metric-grid" id="nextHLGrid"></div>
-    <div class="sd-card" id="nextHLOutput" style="margin-top: 8px;"></div>
-
-    <div class="section-header">★ FII Volatility Regime (ATR) & Institutional Volume</div>
-    <div class="metric-grid" id="fiiGrid"></div>
-
-    <div class="section-header">★ Smart Trade & Risk:Reward Planner (Auto SL & Target)</div>
-    <div class="sd-card" id="rrOutput"></div>
-
-    <div class="section-header">0. Day, Week & Month Levels (Fixed Gann & SD Engine)</div>
-    <div class="tabs">
-      <button class="tab-btn active" id="tabD" onclick="switchDWM('D')">Day Level</button>
-      <button class="tab-btn" id="tabW" onclick="switchDWM('W')">Week Level</button>
-      <button class="tab-btn" id="tabM" onclick="switchDWM('M')">Month Level</button>
-    </div>
-    <div class="sd-card" id="dwmOutput"></div>
-
-    <div class="section-header">1. Hybrid ML 5-Candle Forecast (Gann + SD Engine)</div>
-    <div class="metric-grid" id="mlGrid"></div>
-    <div class="sd-card" id="mlOutput" style="margin-top: 8px;"></div>
-
-    <div class="section-header">2. Monte Carlo (500 Paths) & Binomial Probability</div>
-    <div class="metric-grid" id="mcGrid"></div>
-
-    <div class="section-header">3. Actionable Reversal, Bounce & OB/OS Prices</div>
-    <div class="sd-card" id="zoneOutput"></div>
-
-    <div class="section-header">4. W.D. Gann Swing & Square of 9 Levels</div>
-    <div class="metric-grid" id="gannGrid"></div>
-    <div class="sd-card" id="gannOutput" style="margin-top: 8px;"></div>
-
-    <div class="section-header">5. Linear Regression & ±3 SD Levels</div>
-    <div class="sd-card" id="sdOutput"></div>
-
-    <div class="section-header">6. Speed, Degree, Z-Score & Regression Models</div>
-    <div class="metric-grid" id="metricsOutput"></div>
-
-    <div class="section-header">7. Student's t & Exponential Distributions</div>
-    <div class="metric-grid" id="distOutput"></div>
-
-    <div class="section-header">8. Swing Calculus (Velocity & Acceleration)</div>
-    <div class="sd-card" id="calculusOutput"></div>
   </div>
+
   <script>
     window.onerror = function(msg, url, line) {
       document.getElementById('status').textContent = 'Error Line ' + line + ': ' + msg;
