@@ -507,6 +507,13 @@
       const buyRR = Math.abs(buyTP - topSup) / Math.max(0.0001, slDist);
 
       document.getElementById('rrOutput').innerHTML = [
+               makeRow('Short / Sell Entry Zone (Top Resistance)', topRes.toFixed(dec), 'res'),
+        makeRow('Short SL & Target (R:R 1:' + sellRR.toFixed(2) + ')', 'SL: ' + sellSL.toFixed(dec) + ' | TP: ' + sellTP.toFixed(dec), 'mid'),
+        makeRow('Long / Buy Entry Zone (Top Support)', topSup.toFixed(dec), 'sup'),
+        makeRow('Long SL & Target (R:R 1:' + buyRR.toFixed(2) + ')', 'SL: ' + buySL.toFixed(dec) + ' | TP: ' + buyTP.toFixed(dec), 'mid')
+      ].join('');
+    }
+ 
     function runMonteCarloAndBinomial(raw, slope, sd, dec) {
       const n = raw.length;
       const latest = raw[n - 1];
