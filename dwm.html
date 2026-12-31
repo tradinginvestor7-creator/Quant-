@@ -218,8 +218,7 @@
 
     function buildConsensusClusters(latest, offset, dec, baseStats) {
       let pool = [];
-      const tfs = ['15m', '1h', '4h'];
-      tfs.forEach(function(tf) {
+      ['15m', '1h', '4h'].forEach(function(tf) {
         const rawArr = mtfStore[tf];
         if (rawArr && rawArr.length >= 5) {
           const shifted = rawArr.map(function(v) { return v + offset; });
@@ -295,7 +294,6 @@
       }
       document.getElementById('consensusOutput').innerHTML = rows.join('');
     }
-
     function logGamma(z) {
       const c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
       let x = z, y = z, tmp = x + 5.5;
@@ -408,123 +406,6 @@
       const gannSup90 = Math.pow(Math.max(0, root - 0.5), 2);
       const gannRes180 = Math.pow(root + 1.0, 2);
       const gannSup180 = Math.pow(Math.max(0, root - 1.0), 2);
-
-      const alpha = 0.55, beta = 0.35;
-      let level = raw[0], trend = raw[1] - raw[0];
-      for (let i = 1; i < n; i++) {
-        let prevLevel = level;
-        level = alpha * raw[i] + (1 - alpha) * (level + trend);
-        trend = beta * (level - prevLevel) + (1 - beta) * trend;
-      }
-
-      let knnDelta = 0;
-      if (n >= 7) {
-        const curD1 = raw[n - 2] - raw[n - 3];
-        const curD2 = raw[n - 1] - raw[n - 2];
-        let bestDist = Infinity;
-        for (let i = 2; i < n - 2; i++) {
-          const dist = Math.hypot(curD1 - (raw[i - 1] - raw[i - 2]), curD2 - (raw[i] - raw[i - 1]));
-          if (dist < bestDist) { bestDist = dist; knnDelta = raw[i + 1] - raw[i]; }
-        }
-      }
-
-      const mrGravity = (fairValue - latest) * Math.min(0.45, Math.abs(zScore) * 0.14);
-      let forecasts = [], simPrice = latest, simTrend = (trend * 0.55) + (knnDelta * 0.25) + (slope * 0.20);
-
-      for (let step = 1; step <= 5; step++) {
-        const stepPull = (fairValue + slope * step - simPrice) * (0.18 + Math.min(0.25, Math.abs(zScore) * 0.08));
-        simTrend = simTrend * 0.78 + stepPull * 0.45;
-        simPrice = simPrice + simTrend + (mrGravity / 5);
-
-        const upperWall = Math.min(gannRes90, fairValue + 2.5 * sd);
-        const lowerWall = Math.max(gannSup90, fairValue - 2.5 * sd);
-        if (simPrice > upperWall) simPrice = upperWall - (simPrice - upperWall) * 0.35;
-        if (simPrice < lowerWall) simPrice = lowerWall + (lowerWall - simPrice) * 0.35;
-
-        const bandSpread = sd * 0.35 * Math.sqrt(step);
-        let zoneTag = 'Neutral Zone';
-        if (simPrice >= fairValue + 1.5 * sd) zoneTag = 'Near +1.5 SD OB';
-        else if (simPrice <= fairValue - 1.5 * sd) zoneTag = 'Near -1.5 SD OS';
-        else if (Math.abs(simPrice - fairValue) <= sd * 0.35) zoneTag = 'Fair Value Target';
-        else if (Math.abs(simPrice - gannRes90) <= sd * 0.3) zoneTag = 'Gann 90° Res';
-        else if (Math.abs(simPrice - gannSup90) <= sd * 0.3) zoneTag = 'Gann 90° Sup';
-
-        forecasts.push({ step: step, price: simPrice, low: simPrice - bandSpread, high: simPrice + bandSpread, tag: zoneTag });
-      }
-
-      const netMove = forecasts[4].price - latest;
-      const rSquared = sd > 0 ? Math.max(0.45, Math.min(0.94, 1 - (sd / (Math.abs(slope) * n + sd * 1.4)))) : 0.72;
-      const mlBias = netMove > sd * 0.15 ? 'Bullish Recovery / Upside' : (netMove < -sd * 0.15 ? 'Bearish Pullback / Downside' : 'Range Consolidation');
-      const mlBiasCls = netMove > sd * 0.15 ? 'bull' : (netMove < -sd * 0.15 ? 'bear' : 'warn');
-
-      document.getElementById('mlGrid').innerHTML =
-        makeBox('ML 5-Candle Bias', mlBias, 'Net 5-Bar Est: ' + (netMove >= 0 ? '+' : '') + netMove.toFixed(dec), mlBiasCls, false) +
-        makeBox('Hybrid ML Confidence', (rSquared * 100).toFixed(1) + '%', 'Gann + SD + KNN + Holt', '', false);
-
-      document.getElementById('mlOutput').innerHTML = forecasts.map(function(f) {
-        const cls = f.price >= latest ? 'sup' : 'res';
-        return makeRow('Candle +' + f.step + ' [' + f.tag + ']', f.price.toFixed(dec) + ' (' + f.low.toFixed(dec) + '–' + f.high.toFixed(dec) + ')', cls);
-      }).join('');
-
-      document.getElementById('zoneOutput').innerHTML = [
-        makeRow('Top Reversal Zone (Sell Rejection)', (fairValue + 2.25 * sd).toFixed(dec), 'res'),
-        makeRow('Overbought Price Level (+1.5 SD)', (fairValue + 1.5 * sd).toFixed(dec), 'res'),
-        makeRow('Mean Reversion Target Price (Fair Value)', fairValue.toFixed(dec), 'mid'),
-        makeRow('Oversold Price Level (-1.5 SD)', (fairValue - 1.5 * sd).toFixed(dec), 'sup'),
-        makeRow('Bounce / Bottom Reversal Price (-2.25 SD)', (fairValue - 2.25 * sd).toFixed(dec), 'sup')
-      ].join('');
-
-      document.getElementById('gannGrid').innerHTML =
-        makeBox('Gann Swing High (Root → Target)', gannHighRoot.toFixed(1) + ' → ' + Math.pow(gannHighRoot, 2).toFixed(dec), '√Price (' + root.toFixed(2) + ') + 0.80', 'bull', false) +
-        makeBox('Gann Swing Low (Root → Target)', gannLowRoot + ' → ' + Math.pow(gannLowRoot, 2).toFixed(dec), 'Base Floor Square (' + gannLowRoot + '²)', 'bear', false);
-
-      document.getElementById('gannOutput').innerHTML = [
-        makeRow('Gann 360° Cycle Resistance (+2.00)', Math.pow(root + 2.0, 2).toFixed(dec), 'res'),
-        makeRow('Gann 180° Major Resistance (+1.00)', gannRes180.toFixed(dec), 'res'),
-        makeRow('Gann 90° Intraday Resistance (+0.50)', gannRes90.toFixed(dec), 'res'),
-        makeRow('Current Price Square Root (√P)', root.toFixed(dec), 'mid'),
-        makeRow('Gann 90° Intraday Support (-0.50)', gannSup90.toFixed(dec), 'sup'),
-        makeRow('Gann 180° Major Support (-1.00)', gannSup180.toFixed(dec), 'sup'),
-        makeRow('Gann 360° Cycle Support (-2.00)', Math.pow(Math.max(0, root - 2.0), 2).toFixed(dec), 'sup')
-      ].join('');
-
-      document.getElementById('sdOutput').innerHTML = [
-        makeRow('+3.0 SD — Extreme Upper Band', (fairValue + 3 * sd).toFixed(dec), 'res'),
-        makeRow('+2.0 SD — Upper Resistance Band', (fairValue + 2 * sd).toFixed(dec), 'res'),
-        makeRow('+1.0 SD — Mild Upper Band', (fairValue + sd).toFixed(dec), 'res'),
-        makeRow('Linear Regression Fair Value (0 SD)', fairValue.toFixed(dec), 'mid'),
-        makeRow('-1.0 SD — Mild Lower Band', (fairValue - sd).toFixed(dec), 'sup'),
-        makeRow('-2.0 SD — Lower Support Band', (fairValue - 2 * sd).toFixed(dec), 'sup'),
-        makeRow('-3.0 SD — Extreme Lower Band', (fairValue - 3 * sd).toFixed(dec), 'sup')
-      ].join('');
-
-      const pctSlope = (slope / fairValue) * 100;
-      const degree = Math.atan(pctSlope * 10) * (180 / Math.PI);
-      const logisticProb = (1 / (1 + Math.exp(-1.45 * Math.abs(zScore)))) * 100;
-      const revDir = zScore > 0 ? 'Downward Pullback' : (zScore < 0 ? 'Upward Rebound' : 'Neutral');
-      const gap = fairValue - latest;
-      let mrState = 'Balanced (Near Mean)', mrClass = 'warn';
-      if (zScore >= 1.5) { mrState = 'Overbought Zone (Watch Reversal Down)'; mrClass = 'bear'; }
-      else if (zScore <= -1.5) { mrState = 'Oversold Zone (Watch Bounce Up)'; mrClass = 'bull'; }
-
-      document.getElementById('metricsOutput').innerHTML =
-        makeBox('Speed (Velocity / Candle)', (slope >= 0 ? '+' : '') + slope.toFixed(dec), (pctSlope >= 0 ? '+' : '') + pctSlope.toFixed(3) + '% per bar', slope >= 0 ? 'bull' : 'bear', false) +
-        makeBox('Trend Angle (Degree)', degree.toFixed(1) + '°', Math.abs(degree) > 35 ? 'Steep Momentum' : 'Steady / Flat Angle', '', false) +
-        makeBox('Z-Score (Deviation)', (zScore >= 0 ? '+' : '') + zScore.toFixed(2) + ' σ', 'Current: ' + latest.toFixed(dec), '', false) +
-        makeBox('Logistic Reversal Prob', logisticProb.toFixed(1) + '%', revDir, '', false) +
-        makeBox('Mean Reversion Status & Target Gap', mrState, 'Target Price: ' + fairValue.toFixed(dec) + ' (' + (gap >= 0 ? '+' : '') + gap.toFixed(dec) + ' pts)', mrClass, true);
-
-      const df = Math.max(1, n - 2);
-      const tStat = zScore * Math.sqrt(n / (n + 1));
-      const pVal = studentTwoTailedP(tStat, df) * 100;
-      const absMove = Math.abs(raw[n - 1] - raw[n - 2]);
-      const lambda = 1 / (sd > 0 ? sd : 1);
-      const expProb = Math.exp(-lambda * absMove) * 100;
-      const tailZone = pVal < 5 ? 'Extreme Tail Alert' : (pVal < 15 ? 'Elevated Tail' : 'Normal Zone');
-      const impulseTag = expProb < 25 ? 'High Impulse Shock' : (expProb < 40 ? 'Moderate Impulse' : 'Calm / Low Impulse');
-
-      document.getElementById('distOutput').innerHTML =
-2);
 
       const alpha = 0.55, beta = 0.35;
       let level = raw[0], trend = raw[1] - raw[0];
