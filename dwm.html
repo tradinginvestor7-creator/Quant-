@@ -49,7 +49,7 @@
     <div class="controls">
       <div>
         <label>Asset (Gold / Crypto)</label>
-        <select id="symbol">
+        <select id="symbol" onchange="analyze()">
           <option value="PAXGUSDT">XAU/USD (Gold Live)</option>
           <option value="BTCUSDT">BTC/USDT (Bitcoin)</option>
           <option value="ETHUSDT">ETH/USDT (Ethereum)</option>
@@ -60,21 +60,21 @@
       <div>
         <label>Timeframe & Candles</label>
         <select id="interval">
-          <option value="15m">15 Min (Last 20 Candles)</option>
-          <option value="1h" selected>1 Hour (Last 20 Candles)</option>
-          <option value="4h">4 Hour (Last 20 Candles)</option>
-          <option value="1d">1 Day (Last 20 Candles)</option>
-          <option value="1w">1 Week (Last 20 Candles)</option>
-          <option value="1M">1 Month (Last 20 Candles)</option>
+          <option value="15m">15 Min (Last 20 Closed)</option>
+          <option value="1h" selected>1 Hour (Last 20 Closed)</option>
+          <option value="4h">4 Hour (Last 20 Closed)</option>
+          <option value="1d">1 Day (Last 20 Closed)</option>
+          <option value="1w">1 Week (Last 20 Closed)</option>
+          <option value="1M">1 Month (Last 20 Closed)</option>
         </select>
       </div>
     </div>
     <div class="sync-box">
-      <label>MT5 / Broker Live Price Sync (Optional — Leave blank for Raw Crypto/PAXG)</label>
-      <input type="number" id="mt5Price" step="any" placeholder="Enter MT5 price to auto-sync levels (e.g. 3504.50)" oninput="analyze()" />
+      <label>Gold MT5 Price Sync (Applies Only to XAU/USD — Auto-offsets PAXG)</label>
+      <input type="number" id="mt5Price" step="any" placeholder="Enter MT5 Gold price to sync offset (e.g. 3500.00)" oninput="analyze()" />
     </div>
     <div>
-      <label>Candle Close Series (Oldest → Latest)</label>
+      <label>Closed Candle Series (Oldest → Latest Closed)</label>
       <textarea id="prices" rows="2">3520.12, 3514.66, 3524.42, 3541.38, 3525, 3506.36, 3504.56, 3514.82, 3510.14, 3511, 3516.43, 3518.19, 3511.88, 3511, 3521.32, 3554.37, 3555.97, 3561.5, 3553.12, 3548.1</textarea>
     </div>
 
@@ -137,6 +137,14 @@
     let currentDWM = 'D';
     let globalDec = 2;
 
+    function makeRow(label, val, cls) {
+      return '<div class="sd-row"><span>' + label + '</span><span class="' + cls + '">' + val + '</span></div>';
+    }
+
+    function makeBox(title, val, sub, valCls, isFull) {
+      return '<div class="metric-box' + (isFull ? ' full' : '') + '"><div class="metric-title">' + title + '</div><div class="metric-val ' + (valCls || '') + '">' + val + '</div><div class="metric-sub">' + sub + '</div></div>';
+    }
+
     function switchDWM(type) {
       currentDWM = type;
       ['D', 'W', 'M'].forEach(function(t) {
@@ -155,7 +163,7 @@
       const box = document.getElementById('dwmOutput');
 
       if (isNaN(item.val) || item.val <= 0) {
-        box.innerHTML = '<div class="sd-row"><span>Enter Previous ' + item.label + ' Close above to view levels</span><span class="mid">—</span></div>';
+        box.innerHTML = makeRow('Enter Previous ' + item.label + ' Close above to view levels', '—', 'mid');
         return;
       }
 
@@ -164,19 +172,15 @@
       const sdStep = c * item.pct;
       const dec = c < 10 ? 4 : globalDec;
 
-      const rows = [
-        { label: item.label + ' Top Reversal (+2.25 SD)', val: c + 2.25 * sdStep, cls: 'res' },
-        { label: item.label + ' Gann Resistance (+' + (item.deg * 180) + '°)', val: Math.pow(root + item.deg, 2), cls: 'res' },
-        { label: item.label + ' Overbought (+1.5 SD)', val: c + 1.5 * sdStep, cls: 'res' },
-        { label: item.label + ' Base Close (Mean Anchor)', val: c, cls: 'mid' },
-        { label: item.label + ' Oversold (-1.5 SD)', val: c - 1.5 * sdStep, cls: 'sup' },
-        { label: item.label + ' Gann Support (-' + (item.deg * 180) + '°)', val: Math.pow(Math.max(0, root - item.deg), 2), cls: 'sup' },
-        { label: item.label + ' Bottom Bounce (-2.25 SD)', val: c - 2.25 * sdStep, cls: 'sup' }
-      ];
-
-      box.innerHTML = rows.map(function(r) {
-        return '<div class="sd-row"><span>' + r.label + '</span><span class="' + r.cls + '">' + r.val.toFixed(dec) + '</span></div>';
-      }).join('');
+      box.innerHTML = [
+        makeRow(item.label + ' Top Reversal (+2.25 SD)', (c + 2.25 * sdStep).toFixed(dec), 'res'),
+        makeRow(item.label + ' Gann Resistance (+' + (item.deg * 180) + '°)', Math.pow(root + item.deg, 2).toFixed(dec), 'res'),
+        makeRow(item.label + ' Overbought (+1.5 SD)', (c + 1.5 * sdStep).toFixed(dec), 'res'),
+        makeRow(item.label + ' Base Close (Mean Anchor)', c.toFixed(dec), 'mid'),
+        makeRow(item.label + ' Oversold (-1.5 SD)', (c - 1.5 * sdStep).toFixed(dec), 'sup'),
+        makeRow(item.label + ' Gann Support (-' + (item.deg * 180) + '°)', Math.pow(Math.max(0, root - item.deg), 2).toFixed(dec), 'sup'),
+        makeRow(item.label + ' Bottom Bounce (-2.25 SD)', (c - 2.25 * sdStep).toFixed(dec), 'sup')
+      ].join('');
     }
 
     function logGamma(z) {
@@ -224,13 +228,13 @@
       const symbol = document.getElementById('symbol').value;
       const interval = document.getElementById('interval').value;
       const status = document.getElementById('status');
-      status.textContent = 'Fetching live ' + symbol + ' (' + interval + ') data...';
+      status.textContent = 'Fetching live ' + symbol + ' (' + interval + ') closed candles...';
       try {
         const apiBase = 'https://' + 'data-api.binance.vision' + '/api/v3/klines';
-        const res = await fetch(apiBase + '?symbol=' + symbol + '&interval=' + interval + '&limit=20');
+        const res = await fetch(apiBase + '?symbol=' + symbol + '&interval=' + interval + '&limit=21');
         if (!res.ok) throw new Error('API error');
         const klines = await res.json();
-        const closes = klines.map(function(k) { return parseFloat(k[4]); });
+        const closes = klines.slice(0, -1).map(function(k) { return parseFloat(k[4]); });
         document.getElementById('prices').value = closes.join(', ');
         analyze();
       } catch (err) {
@@ -243,22 +247,24 @@
       const rawInput = document.getElementById('prices').value.split(',').map(function(v) { return parseFloat(v.trim()); }).filter(function(v) { return !isNaN(v); });
       if (rawInput.length < 5) return;
 
+      const symbol = document.getElementById('symbol').value;
+      const interval = document.getElementById('interval').value;
+      const status = document.getElementById('status');
+      const isGold = (symbol === 'PAXGUSDT');
+
       const apiLast = rawInput[rawInput.length - 1];
       const mt5Val = parseFloat(document.getElementById('mt5Price').value);
-      const isSynced = !isNaN(mt5Val) && mt5Val > 0;
+      const isSynced = isGold && !isNaN(mt5Val) && mt5Val > 0;
       const offset = isSynced ? (mt5Val - apiLast) : 0;
       const raw = rawInput.map(function(v) { return v + offset; });
 
       const n = raw.length;
       const latest = raw[n - 1];
       const dec = latest < 10 ? 4 : 2;
-      const symbol = document.getElementById('symbol').value;
-      const interval = document.getElementById('interval').value;
-      const status = document.getElementById('status');
 
       status.textContent = isSynced
-        ? 'MT5 Synced (' + symbol + ' ' + interval + '): ' + latest.toFixed(dec) + ' (Offset: ' + (offset >= 0 ? '+' : '') + offset.toFixed(dec) + ')'
-        : 'Raw Live (' + symbol + ' ' + interval + ') | Latest: ' + latest.toFixed(dec);
+        ? 'Gold MT5 Synced (' + interval + '): ' + latest.toFixed(dec) + ' (PAXG Offset: ' + (offset >= 0 ? '+' : '') + offset.toFixed(dec) + ')'
+        : 'Raw Closed (' + symbol + ' ' + interval + ') | Latest: ' + latest.toFixed(dec);
 
       let sumX = 0, sumY = 0, sumXY = 0, sumXX = 0;
       for (let i = 0; i < n; i++) {
@@ -283,7 +289,6 @@
       const gannRes180 = Math.pow(root + 1.0, 2);
       const gannSup180 = Math.pow(Math.max(0, root - 1.0), 2);
 
-      // 1. Hybrid ML
       const alpha = 0.55, beta = 0.35;
       let level = raw[0], trend = raw[1] - raw[0];
       for (let i = 1; i < n; i++) {
@@ -333,23 +338,14 @@
       const mlBiasCls = netMove > sd * 0.15 ? 'bull' : (netMove < -sd * 0.15 ? 'bear' : 'warn');
 
       document.getElementById('mlGrid').innerHTML =
-        '<div class="metric-box"><div class="metric-title">ML 5-Candle Bias</div><div class="metric-val ' + mlBiasCls + '">' + mlBias + '</div><div class="metric-sub">Net 5-Bar Est: ' + (netMove >= 0 ? '+' : '') + netMove.toFixed(dec) + '</div></div>' +
-        '<div class="metric-box"><div class="metric-title">Hybrid ML Confidence</div><div class="metric-val">' + (rSquared * 100).toFixed(1) + '%</div><div class="metric-sub">Gann + SD + KNN + Holt</div></div>';
+        makeBox('ML 5-Candle Bias', mlBias, 'Net 5-Bar Est: ' + (netMove >= 0 ? '+' : '') + netMove.toFixed(dec), mlBiasCls, false) +
+        makeBox('Hybrid ML Confidence', (rSquared * 100).toFixed(1) + '%', 'Gann + SD + KNN + Holt', '', false);
 
       document.getElementById('mlOutput').innerHTML = forecasts.map(function(f) {
         const cls = f.price >= latest ? 'sup' : 'res';
-        return '<div class="sd-row"><span>Candle +' + f.step + ' <span class="ml-tag">[' + f.tag + ']</span></span><span class="' + cls + '">' + f.price.toFixed(dec) + ' <span class="ml-tag">(' + f.low.toFixed(dec) + '–' + f.high.toFixed(dec) + ')</span></span></div>';
+        return makeRow('Candle +' + f.step + ' [' + f.tag + ']', f.price.toFixed(dec) + ' (' + f.low.toFixed(dec) + '–' + f.high.toFixed(dec) + ')', cls);
       }).join('');
 
-      function makeRow(label, val, cls) {
-        return '<div class="sd-row"><span>' + label + '</span><span class="' + cls + '">' + val + '</span></div>';
-      }
-
-      function makeBox(title, val, sub, valCls, isFull) {
-        return '<div class="metric-box' + (isFull ? ' full' : '') + '"><div class="metric-title">' + title + '</div><div class="metric-val ' + (valCls || '') + '">' + val + '</div><div class="metric-sub">' + sub + '</div></div>';
-      }
-
-      // 2. Actionable Zones
       document.getElementById('zoneOutput').innerHTML = [
         makeRow('Top Reversal Zone (Sell Rejection)', (fairValue + 2.25 * sd).toFixed(dec), 'res'),
         makeRow('Overbought Price Level (+1.5 SD)', (fairValue + 1.5 * sd).toFixed(dec), 'res'),
@@ -358,7 +354,6 @@
         makeRow('Bounce / Bottom Reversal Price (-2.25 SD)', (fairValue - 2.25 * sd).toFixed(dec), 'sup')
       ].join('');
 
-      // 3. Gann
       document.getElementById('gannGrid').innerHTML =
         makeBox('Gann Swing High (Root → Target)', gannHighRoot.toFixed(1) + ' → ' + Math.pow(gannHighRoot, 2).toFixed(dec), '√Price (' + root.toFixed(2) + ') + 0.80', 'bull', false) +
         makeBox('Gann Swing Low (Root → Target)', gannLowRoot + ' → ' + Math.pow(gannLowRoot, 2).toFixed(dec), 'Base Floor Square (' + gannLowRoot + '²)', 'bear', false);
@@ -373,7 +368,6 @@
         makeRow('Gann 360° Cycle Support (-2.00)', Math.pow(Math.max(0, root - 2.0), 2).toFixed(dec), 'sup')
       ].join('');
 
-      // 4. ±3 SD
       document.getElementById('sdOutput').innerHTML = [
         makeRow('+3.0 SD — Extreme Upper Band', (fairValue + 3 * sd).toFixed(dec), 'res'),
         makeRow('+2.0 SD — Upper Resistance Band', (fairValue + 2 * sd).toFixed(dec), 'res'),
@@ -384,7 +378,6 @@
         makeRow('-3.0 SD — Extreme Lower Band', (fairValue - 3 * sd).toFixed(dec), 'sup')
       ].join('');
 
-      // 5. Metrics
       const pctSlope = (slope / fairValue) * 100;
       const degree = Math.atan(pctSlope * 10) * (180 / Math.PI);
       const logisticProb = (1 / (1 + Math.exp(-1.45 * Math.abs(zScore)))) * 100;
@@ -401,7 +394,6 @@
         makeBox('Logistic Reversal Prob', logisticProb.toFixed(1) + '%', revDir, '', false) +
         makeBox('Mean Reversion Status & Target Gap', mrState, 'Target Price: ' + fairValue.toFixed(dec) + ' (' + (gap >= 0 ? '+' : '') + gap.toFixed(dec) + ' pts)', mrClass, true);
 
-      // 6. Distributions
       const df = Math.max(1, n - 2);
       const tStat = zScore * Math.sqrt(n / (n + 1));
       const pVal = studentTwoTailedP(tStat, df) * 100;
@@ -415,7 +407,6 @@
         makeBox("Student's t-Dist (df=" + df + ")", pVal.toFixed(1) + '% Tail', tailZone, pVal < 10 ? 'bear' : 'bull', false) +
         makeBox('Exponential Shock Prob', expProb.toFixed(1) + '%', 'λ=' + lambda.toFixed(3) + ' | ' + impulseTag, expProb < 30 ? 'warn' : 'bull', false);
 
-      // 7. Swing Calculus
       const vNow = raw[n - 1] - raw[n - 2];
       const vPrev = raw[n - 2] - raw[n - 3];
       const vPrev2 = raw[n - 3] - raw[n - 4];
