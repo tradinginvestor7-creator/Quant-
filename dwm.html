@@ -46,7 +46,7 @@
 <body>
   <div class="container">
     <h1>FII Institutional Quant Terminal</h1>
-    <div class="subtitle">Multi-TF · Dual-Swing 50% & Fakeout · Monte Carlo · Binomial · ATR · R:R · Gann · ±3 SD</div>
+    <div class="subtitle">Multi-TF · Dual-Swing 50% & Fakeout · Session Move (IST) · Slope & Accel · Monte Carlo · Binomial</div>
     <div class="controls">
       <div>
         <label>Asset (MT5 Gold / Crypto)</label>
@@ -73,13 +73,12 @@
     </div>
     <div class="sync-box">
       <label>Gold MT5 Price Sync (Applies Only to XAU/USD MT5 Mode)</label>
-      <input type="number" id="mt5Price" step="any" placeholder="Enter MT5 Gold price to sync offset (e.g. 3566.32)" oninput="analyze()" />
+      <input type="number" id="mt5Price" step="any" placeholder="Enter MT5 Gold price to sync offset (e.g. 3557.77)" oninput="analyze()" />
     </div>
     <div>
       <label>Closed Candle Series (Oldest → Latest Closed)</label>
       <textarea id="prices" rows="2">3520.12, 3514.66, 3524.42, 3541.38, 3525, 3506.36, 3504.56, 3514.82, 3510.14, 3511, 3516.43, 3518.19, 3511.88, 3511, 3521.32, 3554.37, 3555.97, 3561.5, 3553.12, 3548.1</textarea>
     </div>
-
     <div class="section-header">Previous Daily / Weekly / Monthly Close</div>
     <div class="sd-card">
       <div class="dwm-grid">
@@ -130,6 +129,10 @@
 
     <div class="section-header">★ Consensus Zone (15m + 1H + 4H + Gann + D/W/M + 50% + FII)</div>
     <div class="sd-card" id="consensusOutput"></div>
+
+    <div class="section-header">★ Session Expected Move (IST) · Slope & Acceleration</div>
+    <div class="metric-grid" id="sessionSlopeGrid"></div>
+    <div class="sd-card" id="sessionOutput" style="margin-top: 8px;"></div>
 
     <div class="section-header">★ Dual-Swing Structure, Fakeout Check & Next High/Low</div>
     <div class="metric-grid" id="nextHLGrid"></div>
@@ -320,7 +323,7 @@
 
       return { projHigh1: projHigh1, projLow1: projLow1, eq50: eq50 };
     }
-    function calcFiiMetrics(raw, offset, dec, sd, isMt5Gold) {
+    function calcFiiMetrics(raw, offset, dec, sd, isMt5Gold, slope, fairValue) {
       let atr = sd * 0.85;
       let rvol = 1.0;
       let hvnPrice = raw[raw.length - 1];
@@ -343,7 +346,9 @@
         if (volSum > 0) vwap = pvSum / volSum;
       }
 
-      const atrPct = (atr / raw[raw.length - 1]) * 100;
+      const n = raw.length;
+      const latest = raw[n - 1];
+      const atrPct = (atr / latest) * 100;
       let regime = 'Normal Volatility (Balanced)', regCls = 'warn';
       if (atrPct >= 0.65) { regime = 'High Volatility (Breakout Mode)'; regCls = 'bear'; }
       else if (atrPct <= 0.25) { regime = 'Low Volatility (Range / Scalp)'; regCls = 'bull'; }
@@ -357,6 +362,36 @@
           makeBox('MT5 Gold Mode', 'Pure Price + ATR', 'PAXG Vol Excluded (OTC Safe)', 'mid', false)
         : makeBox('ATR Volatility Regime', atr.toFixed(dec) + ' (' + atrPct.toFixed(2) + '%)', regime, regCls, false) +
           makeBox('Institutional Vol & HVN', 'HVN: ' + hvnPrice.toFixed(dec), volTag + ' | VWAP: ' + vwap.toFixed(dec), volCls, false);
+
+      const now = new Date();
+      const istMin = ((now.getUTCHours() * 60 + now.getUTCMinutes()) + 330) % 1440;
+      let activeSess = 'Asian Session (05:30–13:30 IST)', mult = 0.75;
+      if (istMin >= 810 && istMin < 1110) { activeSess = 'London Session (13:30–18:30 IST)'; mult = 1.25; }
+      else if (istMin >= 1110 && istMin < 1410) { activeSess = 'US / NY Session (18:30–23:30 IST)'; mult = 1.85; }
+      else if (istMin >= 1410 || istMin < 330) { activeSess = 'Late US / Rollover (23:30–05:30 IST)'; mult = 0.60; }
+
+      const vNow = raw[n - 1] - raw[n - 2];
+      const vPrev = raw[n - 2] - raw[n - 3];
+      const accel = vNow - vPrev;
+      const pctSlope = (slope / fairValue) * 100;
+      const deg = Math.atan(pctSlope * 10) * (180 / Math.PI);
+
+      let accelNote = 'Flat Momentum';
+      if (vNow > 0 && accel > 0) accelNote = 'Bullish Expanding (+Accel)';
+      else if (vNow > 0 && accel < 0) accelNote = 'Bullish Slowing (Top Watch)';
+      else if (vNow < 0 && accel < 0) accelNote = 'Bearish Expanding (-Accel)';
+      else if (vNow < 0 && accel > 0) accelNote = 'Bearish Slowing (Bottom Watch)';
+
+      document.getElementById('sessionSlopeGrid').innerHTML =
+        makeBox('Regression Slope & Angle', (slope >= 0 ? '+' : '') + slope.toFixed(dec) + ' (' + deg.toFixed(1) + '°)', 'Velocity: ' + (vNow >= 0 ? '+' : '') + vNow.toFixed(dec) + ' / bar', slope >= 0 ? 'bull' : 'bear', false) +
+        makeBox('Swing Acceleration (d²P/dt²)', (accel >= 0 ? '+' : '') + accel.toFixed(dec), accelNote, accel >= 0 ? 'bull' : 'bear', false) +
+        makeBox('Active: ' + activeSess, 'Expected Move: ±' + (atr * mult).toFixed(dec) + ' pts', 'Session Band: ' + (latest - atr * mult).toFixed(dec) + ' – ' + (latest + atr * mult).toFixed(dec), 'mid', true);
+
+      document.getElementById('sessionOutput').innerHTML = [
+        makeRow('Asian Session (05:30 AM – 01:30 PM IST) [0.75x ATR]', '±' + (atr * 0.75).toFixed(dec) + ' pts (' + (latest - atr * 0.75).toFixed(dec) + ' – ' + (latest + atr * 0.75).toFixed(dec) + ')', 'sup'),
+        makeRow('London Session (01:30 PM – 06:30 PM IST) [1.25x ATR]', '±' + (atr * 1.25).toFixed(dec) + ' pts (' + (latest - atr * 1.25).toFixed(dec) + ' – ' + (latest + atr * 1.25).toFixed(dec) + ')', 'mid'),
+        makeRow('US / NY Session (06:30 PM – 11:30 PM IST) [1.85x ATR]', '±' + (atr * 1.85).toFixed(dec) + ' pts (' + (latest - atr * 1.85).toFixed(dec) + ' – ' + (latest + atr * 1.85).toFixed(dec) + ')', 'res')
+      ].join('');
 
       return { atr: atr, rvol: rvol, hvnPrice: hvnPrice, vwap: vwap };
     }
@@ -462,11 +497,6 @@
       const buyRR = Math.abs(buyTP - topSup) / Math.max(0.0001, slDist);
 
       document.getElementById('rrOutput').innerHTML = [
-        makeRow('Sell Zone Entry → Target (1:' + sellRR.toFixed(1) + ' R:R)', topRes.toFixed(dec) + ' → ' + sellTP.toFixed(dec) + ' <span class="ml-tag">[SL: ' + sellSL.toFixed(dec) + ']</span>', 'res'),
-        makeRow('Buy Zone Entry → Target (1:' + buyRR.toFixed(1) + ' R:R)', topSup.toFixed(dec) + ' → ' + buyTP.toFixed(dec) + ' <span class="ml-tag">[SL: ' + buySL.toFixed(dec) + ']</span>', 'sup')
-      ].join('');
-    }
-
     function runMonteCarloAndBinomial(raw, slope, sd, dec) {
       const n = raw.length;
       const latest = raw[n - 1];
@@ -514,6 +544,7 @@
         makeBox('Monte Carlo 5-Bar Median', mcMed.toFixed(dec), '90% Range: ' + mcLow.toFixed(dec) + ' – ' + mcHigh.toFixed(dec), mcMed >= latest ? 'bull' : 'bear', false) +
         makeBox('Binomial 5-Candle Odds', binomLabel, 'Historical Win-Rate p=' + (p * 100).toFixed(0) + '%', binomCls, false);
     }
+
     function logGamma(z) {
       const c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
       let x = z, y = z, tmp = x + 5.5;
@@ -554,7 +585,6 @@
     function studentTwoTailedP(t, df) {
       return betai(0.5 * df, 0.5, df / (df + t * t));
     }
-
     async function fetchTF(apiBase, apiSymbol, tf) {
       const res = await fetch(apiBase + '?symbol=' + apiSymbol + '&interval=' + tf + '&limit=21');
       if (!res.ok) return null;
@@ -622,10 +652,9 @@
       globalDec = dec;
       renderDWM();
       const swingProj = calcDualSwing(raw, st, dec);
-      const fiiData = calcFiiMetrics(raw, offset, dec, sd, isMt5Gold);
+      const fiiData = calcFiiMetrics(raw, offset, dec, sd, isMt5Gold, slope, fairValue);
       buildConsensusClusters(latest, offset, dec, st, swingProj, fiiData, isMt5Gold);
       runMonteCarloAndBinomial(raw, slope, sd, dec);
-
       const root = Math.sqrt(latest);
       const gannHighRoot = root + 0.80;
       const gannLowRoot = Math.floor(root);
@@ -690,7 +719,6 @@
         const cls = f.price >= latest ? 'sup' : 'res';
         return makeRow('Candle +' + f.step + ' [' + f.tag + ']', f.price.toFixed(dec) + ' (' + f.low.toFixed(dec) + '–' + f.high.toFixed(dec) + ')', cls);
       }).join('');
-
       document.getElementById('zoneOutput').innerHTML = [
         makeRow('Top Reversal Zone (Sell Rejection)', (fairValue + 2.25 * sd).toFixed(dec), 'res'),
         makeRow('Overbought Price Level (+1.5 SD)', (fairValue + 1.5 * sd).toFixed(dec), 'res'),
@@ -777,3 +805,4 @@
   </script>
 </body>
 </html>
+
