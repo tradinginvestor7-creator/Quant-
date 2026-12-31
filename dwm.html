@@ -179,6 +179,7 @@
     <div class="sd-card" id="calculusOutput"></div>
   </div>
   <script>
+        window.onerror = function(msg, url, line) { document.getElementById('status').textContent = 'Error Line ' + line + ': ' + msg; };
     let currentDWM = 'D';
     let globalDec = 2;
     let mtfStore = { '15m': null, '1h': null, '4h': null };
