@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Quant Regression, Gann & Multi-TF Consensus Terminal</title>
+  <title>FII Institutional Quant, Gann & Multi-TF Terminal</title>
   <style>
     * { box-sizing: border-box; font-family: 'Segoe UI', Roboto, sans-serif; }
     body { background-color: #0e1015; color: #e2e8f0; margin: 0; padding: 14px; display: flex; justify-content: center; }
@@ -45,17 +45,18 @@
 </head>
 <body>
   <div class="container">
-    <h1>Quant Regression, Gann & ML Terminal</h1>
-    <div class="subtitle">Multi-TF Consensus · Next High/Low Predictor · D/W/M · Hybrid ML · Gann · ±3 SD</div>
+    <h1>FII Institutional Quant Terminal</h1>
+    <div class="subtitle">Multi-TF · Dual-Swing 50% & Fakeout · Monte Carlo · Binomial · ATR · R:R · Gann · ±3 SD</div>
     <div class="controls">
       <div>
-        <label>Asset (Gold / Crypto)</label>
+        <label>Asset (MT5 Gold / Crypto)</label>
         <select id="symbol" onchange="analyze()">
-          <option value="PAXGUSDT">XAU/USD (Gold Live)</option>
-          <option value="BTCUSDT">BTC/USDT (Bitcoin)</option>
-          <option value="ETHUSDT">ETH/USDT (Ethereum)</option>
-          <option value="SOLUSDT">SOL/USDT (Solana)</option>
-          <option value="ZECUSDT">ZEC/USDT (Zcash)</option>
+          <option value="XAU_MT5">XAU/USD (MT5 Gold — No Vol)</option>
+          <option value="PAXGUSDT">PAXG/USDT (Crypto Gold + Vol)</option>
+          <option value="BTCUSDT">BTC/USDT (Bitcoin + Vol)</option>
+          <option value="ETHUSDT">ETH/USDT (Ethereum + Vol)</option>
+          <option value="SOLUSDT">SOL/USDT (Solana + Vol)</option>
+          <option value="ZECUSDT">ZEC/USDT (Zcash + Vol)</option>
         </select>
       </div>
       <div>
@@ -71,8 +72,8 @@
       </div>
     </div>
     <div class="sync-box">
-      <label>Gold MT5 Price Sync (Applies Only to XAU/USD — Auto-offsets PAXG)</label>
-      <input type="number" id="mt5Price" step="any" placeholder="Enter MT5 Gold price to sync offset (e.g. 3526.31)" oninput="analyze()" />
+      <label>Gold MT5 Price Sync (Applies Only to XAU/USD MT5 Mode)</label>
+      <input type="number" id="mt5Price" step="any" placeholder="Enter MT5 Gold price to sync offset (e.g. 3566.32)" oninput="analyze()" />
     </div>
     <div>
       <label>Closed Candle Series (Oldest → Latest Closed)</label>
@@ -97,32 +98,48 @@
       </div>
     </div>
 
-    <div class="section-header">Swing High & Low Inputs (For Next High / Low Prediction)</div>
+    <div class="section-header">Dual-Swing Structure (Breakout vs Fakeout & 50% Pivot)</div>
     <div class="sd-card">
-      <div class="controls" style="margin-bottom:0;">
+      <div class="controls">
         <div>
           <label>Prev Swing High</label>
-          <input type="number" id="swingHigh" step="any" placeholder="e.g. 3578.00" oninput="analyze()" />
+          <input type="number" id="prevSwingHigh" step="any" placeholder="Old Swing High" oninput="analyze()" />
         </div>
         <div>
           <label>Prev Swing Low</label>
-          <input type="number" id="swingLow" step="any" placeholder="e.g. 3515.00" oninput="analyze()" />
+          <input type="number" id="prevSwingLow" step="any" placeholder="Old Swing Low" oninput="analyze()" />
+        </div>
+      </div>
+      <div class="controls" style="margin-bottom:0;">
+        <div>
+          <label>Current Swing High</label>
+          <input type="number" id="currSwingHigh" step="any" placeholder="Latest Swing High" oninput="analyze()" />
+        </div>
+        <div>
+          <label>Current Swing Low</label>
+          <input type="number" id="currSwingLow" step="any" placeholder="Latest Swing Low" oninput="analyze()" />
         </div>
       </div>
     </div>
 
     <div class="btn-row">
-      <button class="btn-live" onclick="fetchLive()">⚡ Fetch Live + Multi-TF Scan</button>
+      <button class="btn-live" onclick="fetchLive()">⚡ Fetch FII Live + Multi-TF Scan</button>
       <button class="btn-calc" onclick="analyze()">Calculate Only</button>
     </div>
     <div class="status" id="status">Ready.</div>
 
-    <div class="section-header">★ Consensus Zone (15m + 1H + 4H + Gann + D/W/M + Swing)</div>
+    <div class="section-header">★ Consensus Zone (15m + 1H + 4H + Gann + D/W/M + 50% + FII)</div>
     <div class="sd-card" id="consensusOutput"></div>
 
-    <div class="section-header">★ Next Swing High & Low Predictor (Gann + SD + Range)</div>
+    <div class="section-header">★ Dual-Swing Structure, Fakeout Check & Next High/Low</div>
     <div class="metric-grid" id="nextHLGrid"></div>
     <div class="sd-card" id="nextHLOutput" style="margin-top: 8px;"></div>
+
+    <div class="section-header">★ FII Volatility Regime (ATR) & Institutional Volume</div>
+    <div class="metric-grid" id="fiiGrid"></div>
+
+    <div class="section-header">★ Smart Trade & Risk:Reward Planner (Auto SL & Target)</div>
+    <div class="sd-card" id="rrOutput"></div>
 
     <div class="section-header">0. Day, Week & Month Levels (Fixed Gann & SD Engine)</div>
     <div class="tabs">
@@ -136,29 +153,37 @@
     <div class="metric-grid" id="mlGrid"></div>
     <div class="sd-card" id="mlOutput" style="margin-top: 8px;"></div>
 
-    <div class="section-header">2. Actionable Reversal, Bounce & OB/OS Prices</div>
+    <div class="section-header">2. Monte Carlo (500 Paths) & Binomial Probability</div>
+    <div class="metric-grid" id="mcGrid"></div>
+
+    <div class="section-header">3. Actionable Reversal, Bounce & OB/OS Prices</div>
     <div class="sd-card" id="zoneOutput"></div>
 
-    <div class="section-header">3. W.D. Gann Swing & Square of 9 Levels</div>
+    <div class="section-header">4. W.D. Gann Swing & Square of 9 Levels</div>
     <div class="metric-grid" id="gannGrid"></div>
     <div class="sd-card" id="gannOutput" style="margin-top: 8px;"></div>
 
-    <div class="section-header">4. Linear Regression & ±3 SD Levels</div>
+    <div class="section-header">5. Linear Regression & ±3 SD Levels</div>
     <div class="sd-card" id="sdOutput"></div>
 
-    <div class="section-header">5. Speed, Degree, Z-Score & Regression Models</div>
+    <div class="section-header">6. Speed, Degree, Z-Score & Regression Models</div>
     <div class="metric-grid" id="metricsOutput"></div>
 
-    <div class="section-header">6. Student's t & Exponential Distributions</div>
+    <div class="section-header">7. Student's t & Exponential Distributions</div>
     <div class="metric-grid" id="distOutput"></div>
 
-    <div class="section-header">7. Swing Calculus (Velocity & Acceleration)</div>
+    <div class="section-header">8. Swing Calculus (Velocity & Acceleration)</div>
     <div class="sd-card" id="calculusOutput"></div>
   </div>
   <script>
     let currentDWM = 'D';
     let globalDec = 2;
     let mtfStore = { '15m': null, '1h': null, '4h': null };
+    let primaryCandles = null;
+
+    function getApiSymbol(selVal) {
+      return selVal === 'XAU_MT5' ? 'PAXGUSDT' : selVal;
+    }
 
     function makeRow(label, val, cls) {
       return '<div class="sd-row"><span>' + label + '</span><span class="' + cls + '">' + val + '</span></div>';
@@ -229,47 +254,114 @@
       ].join('');
     }
 
-    function calcNextHighLow(raw, st, dec) {
-      const shIn = parseFloat(document.getElementById('swingHigh').value);
-      const slIn = parseFloat(document.getElementById('swingLow').value);
-      const autoHigh = Math.max.apply(null, raw);
-      const autoLow = Math.min.apply(null, raw);
-      const sh = (!isNaN(shIn) && shIn > 0) ? shIn : autoHigh;
-      const sl = (!isNaN(slIn) && slIn > 0) ? slIn : autoLow;
-      const isManual = (!isNaN(shIn) && shIn > 0) || (!isNaN(slIn) && slIn > 0);
-      const range = Math.max(st.sd, Math.abs(sh - sl));
+    function calcDualSwing(raw, st, dec) {
+      const n = raw.length;
+      const mid = Math.floor(n / 2);
+      const autoPrevH = Math.max.apply(null, raw.slice(0, mid));
+      const autoPrevL = Math.min.apply(null, raw.slice(0, mid));
+      const autoCurrH = Math.max.apply(null, raw.slice(mid));
+      const autoCurrL = Math.min.apply(null, raw.slice(mid));
 
-      const gannNextH1 = Math.pow(Math.sqrt(sl) + 0.50, 2);
-      const gannNextH2 = Math.pow(Math.sqrt(sl) + 1.00, 2);
-      const fibNextH = sl + 1.272 * range;
-      const sdNextH = st.fairValue + 2.0 * st.sd;
-      const projHigh1 = (gannNextH1 * 0.45) + (fibNextH * 0.30) + (sdNextH * 0.25);
-      const projHigh2 = (gannNextH2 * 0.50) + ((sl + 1.618 * range) * 0.50);
+      const pHIn = parseFloat(document.getElementById('prevSwingHigh').value);
+      const pLIn = parseFloat(document.getElementById('prevSwingLow').value);
+      const cHIn = parseFloat(document.getElementById('currSwingHigh').value);
+      const cLIn = parseFloat(document.getElementById('currSwingLow').value);
 
-      const gannNextL1 = Math.pow(Math.max(0, Math.sqrt(sh) - 0.50), 2);
-      const gannNextL2 = Math.pow(Math.max(0, Math.sqrt(sh) - 1.00), 2);
-      const fibNextL = sh - 1.272 * range;
-      const sdNextL = st.fairValue - 2.0 * st.sd;
-      const projLow1 = (gannNextL1 * 0.45) + (fibNextL * 0.30) + (sdNextL * 0.25);
-      const projLow2 = (gannNextL2 * 0.50) + ((sh - 1.618 * range) * 0.50);
+      const pH = (!isNaN(pHIn) && pHIn > 0) ? pHIn : autoPrevH;
+      const pL = (!isNaN(pLIn) && pLIn > 0) ? pLIn : autoPrevL;
+      const cH = (!isNaN(cHIn) && cHIn > 0) ? cHIn : autoCurrH;
+      const cL = (!isNaN(cLIn) && cLIn > 0) ? cLIn : autoCurrL;
 
-      const srcTag = isManual ? 'Manual Swing (' + sh.toFixed(dec) + ' / ' + sl.toFixed(dec) + ')' : 'Auto 20-Bar Swing (' + sh.toFixed(dec) + ' / ' + sl.toFixed(dec) + ')';
+      const brokeHigh = cH > pH;
+      const brokeLow = cL < pL;
+      let structLabel = 'Inside Range Consolidation';
+      let structCls = 'warn';
+      let fakeoutNote = 'No major swing break yet';
+
+      if (brokeHigh && brokeLow) {
+        structLabel = 'Liquidity Sweep (Both High & Low Broken)';
+        structCls = 'bear';
+        fakeoutNote = 'Caution: Fakeout / Stop-Hunt Expansion';
+      } else if (brokeHigh && !brokeLow) {
+        structLabel = 'Valid Bullish Structure (HH + HL)';
+        structCls = 'bull';
+        fakeoutNote = 'Prev High Broken → Upside Trend Valid';
+      } else if (brokeLow && !brokeHigh) {
+        structLabel = 'Valid Bearish Structure (LL + LH)';
+        structCls = 'bear';
+        fakeoutNote = 'Prev Low Broken → Downside Trend Valid';
+      }
+
+      const eq50 = (cH + cL) / 2;
+      const currRange = Math.max(st.sd, Math.abs(cH - cL));
+
+      const gannH1 = Math.pow(Math.sqrt(cL) + 0.50, 2);
+      const gannH2 = Math.pow(Math.sqrt(cL) + 1.00, 2);
+      const projHigh1 = (gannH1 * 0.45) + ((cL + 1.272 * currRange) * 0.30) + ((st.fairValue + 2.0 * st.sd) * 0.25);
+      const projHigh2 = (gannH2 * 0.50) + ((cL + 1.618 * currRange) * 0.50);
+
+      const gannL1 = Math.pow(Math.max(0, Math.sqrt(cH) - 0.50), 2);
+      const gannL2 = Math.pow(Math.max(0, Math.sqrt(cH) - 1.00), 2);
+      const projLow1 = (gannL1 * 0.45) + ((cH - 1.272 * currRange) * 0.30) + ((st.fairValue - 2.0 * st.sd) * 0.25);
+      const projLow2 = (gannL2 * 0.50) + ((cH - 1.618 * currRange) * 0.50);
+
       document.getElementById('nextHLGrid').innerHTML =
-        makeBox('Projected Next High (Primary)', projHigh1.toFixed(dec), 'Ext High: ' + projHigh2.toFixed(dec), 'bull', false) +
-        makeBox('Projected Next Low (Primary)', projLow1.toFixed(dec), 'Ext Low: ' + projLow2.toFixed(dec), 'bear', false);
+        makeBox('Swing Structure & Fakeout Check', structLabel, fakeoutNote, structCls, true) +
+        makeBox('Projected Next High (Valid)', projHigh1.toFixed(dec), 'Ext High: ' + projHigh2.toFixed(dec), 'bull', false) +
+        makeBox('Projected Next Low (Valid)', projLow1.toFixed(dec), 'Ext Low: ' + projLow2.toFixed(dec), 'bear', false);
 
       document.getElementById('nextHLOutput').innerHTML = [
         makeRow('Extended Next High (Gann +180° & 1.618x)', projHigh2.toFixed(dec), 'res'),
         makeRow('Primary Next High (Gann +90° + SD + 1.272x)', projHigh1.toFixed(dec), 'res'),
-        makeRow('Swing Reference Base <span class="ml-tag">[' + srcTag + ']</span>', ((sh + sl) / 2).toFixed(dec), 'mid'),
+        makeRow('Current Swing 50% Equilibrium Pivot', eq50.toFixed(dec), 'mid'),
         makeRow('Primary Next Low (Gann -90° + SD + 1.272x)', projLow1.toFixed(dec), 'sup'),
         makeRow('Extended Next Low (Gann -180° & 1.618x)', projLow2.toFixed(dec), 'sup')
       ].join('');
 
-      return { projHigh1: projHigh1, projHigh2: projHigh2, projLow1: projLow1, projLow2: projLow2 };
+      return { projHigh1: projHigh1, projLow1: projLow1, eq50: eq50 };
+    }
+    function calcFiiMetrics(raw, offset, dec, sd, isMt5Gold) {
+      let atr = sd * 0.85;
+      let rvol = 1.0;
+      let hvnPrice = raw[raw.length - 1];
+      let vwap = raw.reduce(function(a, b) { return a + b; }, 0) / raw.length;
+
+      if (primaryCandles && primaryCandles.length === raw.length) {
+        let trSum = 0, volSum = 0, maxVol = -1, pvSum = 0;
+        for (let i = 0; i < primaryCandles.length; i++) {
+          const c = primaryCandles[i];
+          const h = c.h + offset, l = c.l + offset, cl = c.c + offset;
+          const prevCl = i > 0 ? (primaryCandles[i - 1].c + offset) : cl;
+          trSum += Math.max(h - l, Math.abs(h - prevCl), Math.abs(l - prevCl));
+          volSum += c.v;
+          pvSum += ((h + l + cl) / 3) * c.v;
+          if (c.v > maxVol) { maxVol = c.v; hvnPrice = cl; }
+        }
+        atr = trSum / primaryCandles.length;
+        const avgVol = volSum / primaryCandles.length;
+        rvol = avgVol > 0 ? (primaryCandles[primaryCandles.length - 1].v / avgVol) : 1.0;
+        if (volSum > 0) vwap = pvSum / volSum;
+      }
+
+      const atrPct = (atr / raw[raw.length - 1]) * 100;
+      let regime = 'Normal Volatility (Balanced)', regCls = 'warn';
+      if (atrPct >= 0.65) { regime = 'High Volatility (Breakout Mode)'; regCls = 'bear'; }
+      else if (atrPct <= 0.25) { regime = 'Low Volatility (Range / Scalp)'; regCls = 'bull'; }
+
+      let volTag = 'Normal Volume Activity', volCls = 'warn';
+      if (rvol >= 1.5) { volTag = 'High FII Activity (' + rvol.toFixed(2) + 'x Avg)'; volCls = 'bull'; }
+      else if (rvol <= 0.65) { volTag = 'Low Volume / Thin Liquidity'; volCls = 'bear'; }
+
+      document.getElementById('fiiGrid').innerHTML = isMt5Gold
+        ? makeBox('ATR Volatility Regime', atr.toFixed(dec) + ' (' + atrPct.toFixed(2) + '%)', regime, regCls, false) +
+          makeBox('MT5 Gold Mode', 'Pure Price + ATR', 'PAXG Vol Excluded (OTC Safe)', 'mid', false)
+        : makeBox('ATR Volatility Regime', atr.toFixed(dec) + ' (' + atrPct.toFixed(2) + '%)', regime, regCls, false) +
+          makeBox('Institutional Vol & HVN', 'HVN: ' + hvnPrice.toFixed(dec), volTag + ' | VWAP: ' + vwap.toFixed(dec), volCls, false);
+
+      return { atr: atr, rvol: rvol, hvnPrice: hvnPrice, vwap: vwap };
     }
 
-    function buildConsensusClusters(latest, offset, dec, baseStats, swingProj) {
+    function buildConsensusClusters(latest, offset, dec, baseStats, swingProj, fiiData, isMt5Gold) {
       let pool = [];
       ['15m', '1h', '4h'].forEach(function(tf) {
         const rawArr = mtfStore[tf];
@@ -311,6 +403,12 @@
       if (swingProj) {
         pool.push({ price: swingProj.projHigh1, tag: 'Next High' });
         pool.push({ price: swingProj.projLow1, tag: 'Next Low' });
+        pool.push({ price: swingProj.eq50, tag: 'Swing 50%' });
+      }
+
+      if (fiiData && !isMt5Gold) {
+        pool.push({ price: fiiData.hvnPrice, tag: 'FII VolNode' });
+        pool.push({ price: fiiData.vwap, tag: 'FII VWAP' });
       }
 
       const tol = latest * 0.0035;
@@ -348,12 +446,74 @@
         const badge = c.count >= 5 ? '<span class="super-tag">🔥 SUPER ZONE</span>' : '';
         rows.push(makeRow('Support cluster (' + c.count + ' agree)' + badge + ' <span class="ml-tag">[' + c.tags + ']</span>', c.price.toFixed(dec), 'sup'));
       });
+
       if (rows.length === 0) {
-        rows.push(makeRow('Click "Fetch Live + Multi-TF Scan" to build 15m/1H/4H clusters', '—', 'mid'));
+        rows.push(makeRow('Click "Fetch FII Live + Multi-TF Scan" to build clusters', '—', 'mid'));
       }
       document.getElementById('consensusOutput').innerHTML = rows.join('');
+
+      const topRes = resClusters.length > 0 ? resClusters[0].price : (baseStats.fairValue + 1.5 * baseStats.sd);
+      const topSup = supClusters.length > 0 ? supClusters[0].price : (baseStats.fairValue - 1.5 * baseStats.sd);
+      const slDist = fiiData ? fiiData.atr * 0.75 : baseStats.sd * 0.6;
+
+      const sellSL = topRes + slDist, sellTP = topSup;
+      const sellRR = Math.abs(topRes - sellTP) / Math.max(0.0001, slDist);
+      const buySL = topSup - slDist, buyTP = topRes;
+      const buyRR = Math.abs(buyTP - topSup) / Math.max(0.0001, slDist);
+
+      document.getElementById('rrOutput').innerHTML = [
+        makeRow('Sell Zone Entry → Target (1:' + sellRR.toFixed(1) + ' R:R)', topRes.toFixed(dec) + ' → ' + sellTP.toFixed(dec) + ' <span class="ml-tag">[SL: ' + sellSL.toFixed(dec) + ']</span>', 'res'),
+        makeRow('Buy Zone Entry → Target (1:' + buyRR.toFixed(1) + ' R:R)', topSup.toFixed(dec) + ' → ' + buyTP.toFixed(dec) + ' <span class="ml-tag">[SL: ' + buySL.toFixed(dec) + ']</span>', 'sup')
+      ].join('');
     }
-    
+
+    function runMonteCarloAndBinomial(raw, slope, sd, dec) {
+      const n = raw.length;
+      const latest = raw[n - 1];
+      let upCount = 0;
+      for (let i = 1; i < n; i++) {
+        if (raw[i] > raw[i - 1]) upCount++;
+      }
+      const p = Math.max(0.15, Math.min(0.85, upCount / (n - 1)));
+      function comb(nn, kk) {
+        let res = 1;
+        for (let i = 1; i <= kk; i++) res = res * (nn - i + 1) / i;
+        return res;
+      }
+      let bullMajProb = 0;
+      for (let k = 3; k <= 5; k++) {
+        bullMajProb += comb(5, k) * Math.pow(p, k) * Math.pow(1 - p, 5 - k);
+      }
+      const binomPct = bullMajProb * 100;
+
+      const stepVol = sd / Math.sqrt(Math.max(1, n / 2));
+      let endings = [];
+      let seed = Math.round(latest * 100) % 9973 + 17;
+      function nextRand() {
+        seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+        return seed / 0x7fffffff;
+      }
+      for (let sim = 0; sim < 500; sim++) {
+        let price = latest;
+        for (let s = 0; s < 5; s++) {
+          let u1 = Math.max(1e-6, nextRand()), u2 = nextRand();
+          let z = Math.sqrt(-2.0 * Math.log(u1)) * Math.cos(2.0 * Math.PI * u2);
+          price += (slope * 0.65) + z * stepVol;
+        }
+        endings.push(price);
+      }
+      endings.sort(function(a, b) { return a - b; });
+      const mcLow = endings[25];
+      const mcMed = endings[250];
+      const mcHigh = endings[475];
+
+      const binomLabel = binomPct >= 55 ? 'Bullish Majority (' + binomPct.toFixed(1) + '%)' : (binomPct <= 45 ? 'Bearish Majority (' + (100 - binomPct).toFixed(1) + '%)' : 'Balanced 50/50 (' + binomPct.toFixed(1) + '%)');
+      const binomCls = binomPct >= 55 ? 'bull' : (binomPct <= 45 ? 'bear' : 'warn');
+
+      document.getElementById('mcGrid').innerHTML =
+        makeBox('Monte Carlo 5-Bar Median', mcMed.toFixed(dec), '90% Range: ' + mcLow.toFixed(dec) + ' – ' + mcHigh.toFixed(dec), mcMed >= latest ? 'bull' : 'bear', false) +
+        makeBox('Binomial 5-Candle Odds', binomLabel, 'Historical Win-Rate p=' + (p * 100).toFixed(0) + '%', binomCls, false);
+    }
     function logGamma(z) {
       const c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
       let x = z, y = z, tmp = x + 5.5;
@@ -395,31 +555,35 @@
       return betai(0.5 * df, 0.5, df / (df + t * t));
     }
 
-    async function fetchTF(apiBase, symbol, tf) {
-      const res = await fetch(apiBase + '?symbol=' + symbol + '&interval=' + tf + '&limit=21');
+    async function fetchTF(apiBase, apiSymbol, tf) {
+      const res = await fetch(apiBase + '?symbol=' + apiSymbol + '&interval=' + tf + '&limit=21');
       if (!res.ok) return null;
       const klines = await res.json();
-      return klines.slice(0, -1).map(function(k) { return parseFloat(k[4]); });
+      return klines.slice(0, -1).map(function(k) {
+        return { h: parseFloat(k[2]), l: parseFloat(k[3]), c: parseFloat(k[4]), v: parseFloat(k[5]) };
+      });
     }
 
     async function fetchLive() {
       const symbol = document.getElementById('symbol').value;
+      const apiSymbol = getApiSymbol(symbol);
       const interval = document.getElementById('interval').value;
       const status = document.getElementById('status');
-      status.textContent = 'Fetching ' + symbol + ' (' + interval + ' + 15m/1H/4H Consensus)...';
+      status.textContent = 'Fetching ' + symbol + ' (' + interval + ' + FII + 15m/1H/4H)...';
       try {
         const apiBase = 'https://' + 'data-api.binance.vision' + '/api/v3/klines';
         const results = await Promise.all([
-          fetchTF(apiBase, symbol, interval),
-          fetchTF(apiBase, symbol, '15m'),
-          fetchTF(apiBase, symbol, '1h'),
-          fetchTF(apiBase, symbol, '4h')
+          fetchTF(apiBase, apiSymbol, interval),
+          fetchTF(apiBase, apiSymbol, '15m'),
+          fetchTF(apiBase, apiSymbol, '1h'),
+          fetchTF(apiBase, apiSymbol, '4h')
         ]);
         if (!results[0]) throw new Error('API error');
-        document.getElementById('prices').value = results[0].join(', ');
-        mtfStore['15m'] = results[1];
-        mtfStore['1h'] = results[2];
-        mtfStore['4h'] = results[3];
+        primaryCandles = results[0];
+        document.getElementById('prices').value = results[0].map(function(x) { return x.c; }).join(', ');
+        mtfStore['15m'] = results[1] ? results[1].map(function(x) { return x.c; }) : null;
+        mtfStore['1h'] = results[2] ? results[2].map(function(x) { return x.c; }) : null;
+        mtfStore['4h'] = results[3] ? results[3].map(function(x) { return x.c; }) : null;
         analyze();
       } catch (err) {
         status.textContent = 'Live fetch unavailable. Using manual prices below.';
@@ -434,11 +598,11 @@
       const symbol = document.getElementById('symbol').value;
       const interval = document.getElementById('interval').value;
       const status = document.getElementById('status');
-      const isGold = (symbol === 'PAXGUSDT');
+      const isMt5Gold = (symbol === 'XAU_MT5');
 
       const apiLast = rawInput[rawInput.length - 1];
       const mt5Val = parseFloat(document.getElementById('mt5Price').value);
-      const isSynced = isGold && !isNaN(mt5Val) && mt5Val > 0;
+      const isSynced = isMt5Gold && !isNaN(mt5Val) && mt5Val > 0;
       const offset = isSynced ? (mt5Val - apiLast) : 0;
       const raw = rawInput.map(function(v) { return v + offset; });
 
@@ -448,7 +612,7 @@
       const mtfReady = (mtfStore['15m'] && mtfStore['1h'] && mtfStore['4h']) ? ' | 15m+1H+4H Active' : '';
 
       status.textContent = isSynced
-        ? 'Gold MT5 Synced (' + interval + '): ' + latest.toFixed(dec) + ' (Offset: ' + (offset >= 0 ? '+' : '') + offset.toFixed(dec) + ')' + mtfReady
+        ? 'MT5 Gold Synced (' + interval + '): ' + latest.toFixed(dec) + ' (Offset: ' + (offset >= 0 ? '+' : '') + offset.toFixed(dec) + ')' + mtfReady
         : 'Raw Closed (' + symbol + ' ' + interval + ') | Latest: ' + latest.toFixed(dec) + mtfReady;
 
       const st = calcRegStats(raw);
@@ -457,8 +621,10 @@
 
       globalDec = dec;
       renderDWM();
-      const swingProj = calcNextHighLow(raw, st, dec);
-      buildConsensusClusters(latest, offset, dec, st, swingProj);
+      const swingProj = calcDualSwing(raw, st, dec);
+      const fiiData = calcFiiMetrics(raw, offset, dec, sd, isMt5Gold);
+      buildConsensusClusters(latest, offset, dec, st, swingProj, fiiData, isMt5Gold);
+      runMonteCarloAndBinomial(raw, slope, sd, dec);
 
       const root = Math.sqrt(latest);
       const gannHighRoot = root + 0.80;
@@ -510,6 +676,7 @@
 
         forecasts.push({ step: step, price: simPrice, low: simPrice - bandSpread, high: simPrice + bandSpread, tag: zoneTag });
       }
+
       const netMove = forecasts[4].price - latest;
       const rSquared = sd > 0 ? Math.max(0.45, Math.min(0.94, 1 - (sd / (Math.abs(slope) * n + sd * 1.4)))) : 0.72;
       const mlBias = netMove > sd * 0.15 ? 'Bullish Recovery / Upside' : (netMove < -sd * 0.15 ? 'Bearish Pullback / Downside' : 'Range Consolidation');
